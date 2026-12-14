@@ -1,10 +1,10 @@
-"""secularize
+"""HolyC++
 
 Usage:
-  secularize translate (<file.hcpp>)
-  secularize dump-ast (<file.c>)
-  secularize (-h | --help)
-  secularize --version
+  hcpp translate (<file.hcpp>)
+  hcpp dump-ast (<file.c>)
+  hcpp (-h | --help)
+  hcpp --version
 
 Options:
   -h --help     Show this screen.
@@ -179,7 +179,7 @@ def dump_ast(filename):
 
 
 def main():
-    args = docopt(__doc__, version='secularize')
+    args = docopt(__doc__, version='1.0.0')
     if args['dump-ast']:
         dump_ast(args['<file.c>'])
     elif args['translate']:
