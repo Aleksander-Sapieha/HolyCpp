@@ -37,3 +37,5 @@ For more advanced usage and options, refer to the documentation or run:
 ```bash
 holycpp --help
 ```
+
+### This repository is a fork of [HolyC For Linux](https://github.com/jamesalbert/HolyC-for-Linux)
