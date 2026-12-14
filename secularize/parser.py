@@ -119,7 +119,10 @@ class Parser(object):
             if first:
                 first = False
             else:
-                self.skip_punc(sep)
+                if sep == ';' and self.is_punc(';'):
+                    self.skip_punc(';')
+                elif sep != ';':
+                    self.skip_punc(sep)
             if self.is_punc(stop):
                 break
             a.append(parser())
@@ -151,14 +154,41 @@ class Parser(object):
             self.skip_kw('then')
         then = self.parse_expression()
         ret = {
-            'type': 'if',
+            '_nodetype': 'If',
             'cond': cond,
-            'then': then,
+            'iftrue': then,
+            'iffalse': None,
+            'coord': self.get_coord()
         }
         if self.is_kw("else"):
             self.input.next()
-            ret['else'] = self.parse_expression()
+            ret['iffalse'] = self.parse_expression()
         return ret
+
+    def parse_while(self):
+        self.skip_kw('while')
+        cond = self.parse_expression()
+        body = self.parse_expression()
+        return {
+            '_nodetype': 'While',
+            'cond': cond,
+            'stmt': body,
+            'coord': self.get_coord()
+        }
+
+    def parse_break(self):
+        self.skip_kw('break')
+        return {
+            '_nodetype': 'Break',
+            'coord': self.get_coord()
+        }
+
+    def parse_continue(self):
+        self.skip_kw('continue')
+        return {
+            '_nodetype': 'Continue',
+            'coord': self.get_coord()
+        }
 
     def parse_lambda(self):
         coord = self.get_coord()
@@ -189,10 +219,6 @@ class Parser(object):
             if expr is not None and expr.get('_nodetype') in ['FuncCall', 'ID']:
                 return self.parse_call(expr)
 
-        if tok.get('type') in ['string', 'num'] or \
-           tok.get('_nodetype') == 'ID':
-            return self.parse_call(expr)
-
         return expr
 
     def parse_atom(self):
@@ -211,6 +237,12 @@ class Parser(object):
                 return self.parse_prog()
             if self.is_kw('if'):
                 return self.parse_if()
+            if self.is_kw('while'):
+                return self.parse_while()
+            if self.is_kw('break'):
+                return self.parse_break()
+            if self.is_kw('continue'):
+                return self.parse_continue()
             if self.is_kw('true') or self.is_kw('false'):
                 return self.parse_bool()
             tok = self.input.next()

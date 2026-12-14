@@ -9,3 +9,4 @@ secularize.egg-info
 dist
 HolyCpp.spec
 test
+hcpp.spec

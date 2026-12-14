@@ -49,6 +49,33 @@ class AstConversionTests(unittest.TestCase):
             )
             self.assertEqual(result.stdout, 'Hello, World!')
 
+    def test_while_loop_conversion(self):
+        source = 'I64 i = 0;\nwhile i < 3 { i = i + 1; }\n'
+        output = self.translate_source(source)
+        self.assertIn('while (i < 3)', output)
+        self.assertIn('i = i + 1;', output)
+
+    def test_break_in_while_loop(self):
+        source = 'while 1 { break; }\n'
+        output = self.translate_source(source)
+        self.assertIn('while (1)', output)
+        self.assertIn('break;', output)
+
+    def test_continue_in_while_loop(self):
+        source = 'I64 i = 0;\nwhile i < 3 { i = i + 1; continue; }\n'
+        output = self.translate_source(source)
+        self.assertIn('while (i < 3)', output)
+        self.assertIn('continue;', output)
+
+    def test_continue_in_conditional_inside_while_loop(self):
+        source = (
+            'I64 i = 0;\n'
+            'while i < 3 { if i == 1 then { continue; } i = i + 1; }\n'
+        )
+        output = self.translate_source(source)
+        self.assertIn('if (i == 1)', output)
+        self.assertIn('continue;', output)
+
     def test_translate_reports_compiler_failure(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'test.hcpp'
