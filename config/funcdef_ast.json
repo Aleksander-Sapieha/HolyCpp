@@ -3,6 +3,7 @@
     "decl": {
         "_nodetype": "Decl",
         "quals": [],
+        "align": [],
         "storage": [],
         "funcspec": [],
         "type": {
@@ -10,6 +11,7 @@
             "type": {
                 "_nodetype": "TypeDecl",
                 "quals": [],
+                "align": null,
                 "type": {
                     "_nodetype": "IdentifierType"
                 }

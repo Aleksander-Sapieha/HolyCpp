@@ -29,16 +29,30 @@ class Parser(object):
         self.toplevel_prog = list()
         self.out = self.parse_toplevel()
 
-    def _is(self, _in, _type):
+    def _is(self, value, type_):
         tok = self.input.peek()
-        return tok.get('type', False) and tok and tok['type'] == _type and\
-            (not _in or tok['value'] == _in) and tok
 
-    def _skip(self, _in, _type):
-        if getattr(self, f'is_{_type}')(_in):
+        if not tok:
+            return False
+
+        if tok.get('type') != type_:
+            return False
+
+        if value is not None and tok.get('value') != value:
+            return False
+
+        return tok
+
+
+    def _skip(self, value, type_):
+        tok = getattr(self, f'is_{type_}')(value)
+
+        if tok:
             self.input.next()
-        else:
-            self.input.croak(f'Expecting punctuation: "{_in}"')
+            return tok
+
+        self.input.croak(f'Expecting {type_}: "{value}"')
+
 
     def get_coord(self):
         return f'{self.input.input.filename}:{self.input.input.line}'
@@ -67,22 +81,39 @@ class Parser(object):
     def maybe_binary(self, left, my_prec):
         tok = self.is_op()
         if tok:
-            his_prec = self.precedence[tok['value']]
+            his_prec = self.precedence.get(tok['value'])
+            if his_prec is None:
+                return left
             if his_prec > my_prec:
                 self.input.next()
+                right = self.maybe_binary(self.parse_atom(), his_prec)
+                if tok['value'] == '=':
+                    node = {
+                        '_nodetype': 'Assignment',
+                        'op': '=',
+                        'lvalue': left,
+                        'rvalue': right,
+                        'coord': self.get_coord()
+                    }
+                else:
+                    node = {
+                        '_nodetype': 'BinaryOp',
+                        'op': tok['value'],
+                        'left': left,
+                        'right': right,
+                        'coord': self.get_coord()
+                    }
                 return self.maybe_binary({
-                    'type': 'assign' if tok['value'] == "=" else 'binary',
-                    'operator': tok['value'],
-                    'left': left,
-                    'right': self.maybe_binary(self.parse_atom(), his_prec)
+                    '_nodetype': node['_nodetype'],
+                    **{key: value for key, value in node.items() if key != '_nodetype'}
                 }, my_prec)
         return left
 
     def delimited(self, start, stop, sep, parser):
         a = list()
+        self.skip_punc(start)
         first = True
         while not self.input.eof():
-            # print(f'delimited list: {a}')
             if self.is_punc(stop):
                 break
             if first:
@@ -97,13 +128,11 @@ class Parser(object):
 
     def parse_call(self, func):
         coord = self.get_coord()
-        # print(f'parsing call: {func}')
         name = func['name']['name']
         func['name']['name'] = name
         func['args']['exprs'] = [
             arg for arg in self.delimited('(', ')', ',', self.parse_expression)
         ]
-        # print(f'func: {func}')
         return func
 
     def parse_varname(self):
@@ -150,24 +179,32 @@ class Parser(object):
 
     def maybe_call(self, expr):
         expr = expr()
-        # print(f'sub expr: {expr}')
-        if self.input.peek().get('type') in ['string', 'num'] or \
-           self.input.peek().get('_nodetype') in ['ID']:
-            return self.parse_call(expr)
-        else:
+
+        tok = self.input.peek()
+
+        if tok is None:
             return expr
+
+        if tok.get('type') == 'punc' and tok.get('value') == '(':
+            if expr is not None and expr.get('_nodetype') in ['FuncCall', 'ID']:
+                return self.parse_call(expr)
+
+        if tok.get('type') in ['string', 'num'] or \
+           tok.get('_nodetype') == 'ID':
+            return self.parse_call(expr)
+
+        return expr
 
     def parse_atom(self):
         def anon():
-            if self.input.peek().get('_nodetype') == 'FuncCall':
-                # print("found FuncCall")
+            tok = self.input.peek()
+            if tok is None:
+                self.unexpected()
+            if tok.get('_nodetype') == 'FuncCall':
                 return self.input.next()
             if self.is_punc('('):
-                # print("found (")
                 self.input.next()
-                # print("parsing expression after (")
                 expr = self.parse_expression()
-                # print("skipping )")
                 self.skip_punc(')')
                 return expr
             if self.is_punc('{'):
@@ -177,30 +214,52 @@ class Parser(object):
             if self.is_kw('true') or self.is_kw('false'):
                 return self.parse_bool()
             tok = self.input.next()
-            # print(f"got next token: {tok}")
-            # print(f'tok: {dumps(tok, indent=2)}')
             # DATATYPE
             if tok.get('type') == 'datatype':
-                # print("found datatype")
-                var = self.input.next()
-                if var['_nodetype'] == 'FuncDef':
+                if self.is_punc('('):
                     self.input.next()
-                    return self.parse_lambda()
+                if self.input.peek().get('_nodetype') == 'FuncDef':
+                    func = self.input.next()
+                    func['decl']['type']['type']['type']['names'] = [tok['value']]
+                    func['decl']['type']['args'] = {
+                        '_nodetype': 'ParamList',
+                        'coord': func['coord'],
+                        'params': self.delimited('(', ')', ',', self.parse_varname)
+                    }
+                    if not self.is_punc('{'):
+                        self.input.croak('Expected function body')
+                    func['body'] = self.parse_prog()
+                    return func
+
+                var = self.input.peek()
+                if var is None or var.get('_nodetype') != 'Decl':
+                    self.input.croak('Expecting variable name')
+                var = self.input.next()
                 var['type']['type']['names'].append(tok['value'])
-                tok = self.input.next()
-                if tok['value'] == ';':
+                if self.is_punc(';'):
                     var['init'] = None
                     return var
-                if tok['value'] != '=':
+                if not self.is_op('='):
                     self.input.croak('Expected = for variable declaration')
-                tok = self.input.next()
-                var['init']['type'] = type(tok['value']).__name__
-                var['init']['value'] = str(tok['value'])
+                self.input.next()
+                var['init'] = self.parse_expression()
                 return var
             # CONSTANT
-            if tok.get('type') in ['string', 'int'] or \
-               tok.get('_nodetype') in ['ID']:
-                # print("found string or int")
+            if tok.get('type') in ['string', 'int', 'num']:
+                if tok.get('_nodetype') == 'Constant':
+                    return tok
+                value = tok.get('value')
+                if isinstance(value, float):
+                    constant_type = 'double'
+                else:
+                    constant_type = 'int'
+                return {
+                    '_nodetype': 'Constant',
+                    'type': constant_type,
+                    'value': str(value),
+                    'coord': self.get_coord()
+                }
+            if tok.get('_nodetype') in ['ID', 'Constant']:
                 return tok
             self.unexpected()
         return self.maybe_call(anon)
@@ -231,16 +290,12 @@ class Parser(object):
 
     def parse_prog(self):
         coord = f'{self.input.input.filename}:{self.input.input.line}'
-        name = str()
-        type_ = str()
-        for i, tok in enumerate(self.input.tokens[::-1]):
-            if tok.get('_nodetype') == 'FuncDef':
-                name = tok['decl']['name']
-                type_ = self.input.tokens[len(self.input.tokens) - i - 3]['value']
-                break
-        self.input.next()
         prog = self.delimited('{', '}', ';', self.parse_expression)
-        return self.input.read_function(name, prog, type_=[type_])
+        return {
+            '_nodetype': 'Compound',
+            'coord': coord,
+            'block_items': prog
+        }
 
     def parse_expression(self):
         return self.maybe_call(lambda: self.maybe_binary(self.parse_atom(), 0))

@@ -1,7 +1,7 @@
 """secularize
 
 Usage:
-  secularize translate (<file.hc>)
+  secularize translate (<file.hcpp>)
   secularize dump-ast (<file.c>)
   secularize (-h | --help)
   secularize --version
@@ -11,14 +11,18 @@ Options:
   --version     Show version.
 """
 
-from .char import InputStream
-from .parser import Parser
-from .token import TokenStream
+import os
+import subprocess
+
+from char import InputStream
+from parser import Parser
+from tokens import TokenStream
 
 from docopt import docopt
+import json
 from json import dumps, loads
 from pycparser import parse_file, c_parser, c_generator, c_ast
-from pycparser.plyparser import Coord
+from pycparser import plyparser
 import re
 import sys
 
@@ -103,7 +107,7 @@ def _parse_coord(coord_str):
     vals = coord_str.split(':')
     vals.extend([None] * 3)
     filename, line, column = vals[:3]
-    return Coord(filename, line, column)
+    return plyparser.Coord(filename, line, column)
 
 
 def _convert_to_obj(value):
@@ -146,7 +150,7 @@ def from_json(ast_json):
 
 
 def translate(filename):
-    outfile = filename.replace('.hc', '.c')
+    outfile = filename.replace('.hcpp', '.c')
     i = InputStream(filename)
     t = TokenStream(i)
     p = Parser(t)
@@ -154,8 +158,16 @@ def translate(filename):
     # print(ast_json)
     ast = from_dict(p.out)
     generator = c_generator.CGenerator()
-    with open(outfile, 'w+') as out:
-        out.write(generator.visit(ast))
+    with open(outfile, 'w') as f:
+        f.write('#include <stdio.h>\n\n')
+        f.write('#include <stdlib.h>\n\n')
+        f.write('#include <string.h>\n\n')
+        f.write('#include <stdbool.h>\n\n')
+        f.write('#include <assert.h>\n\n')
+        f.write('#include <time.h>\n\n')
+        f.write(generator.visit(ast))
+    subprocess.run(["gcc", outfile, "-o", outfile.replace(".c", "")], check=True)
+    os.remove(outfile)
 
 
 def dump_ast(filename):
@@ -171,4 +183,7 @@ def main():
     if args['dump-ast']:
         dump_ast(args['<file.c>'])
     elif args['translate']:
-        translate(args['<file.hc>'])
+        translate(args['<file.hcpp>'])
+
+if __name__ == '__main__':
+    main()

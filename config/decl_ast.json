@@ -2,6 +2,7 @@
     "_nodetype": "Decl",
     "name": null,
     "quals": [],
+    "align": [],
     "storage": [],
     "funcspec": [],
     "coord": null,
@@ -9,6 +10,7 @@
         "_nodetype": "TypeDecl",
         "declname": null,
         "quals": [],
+        "align": null,
         "coord": null,
         "type": {
             "_nodetype": "IdentifierType",

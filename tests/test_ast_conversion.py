@@ -1,0 +1,65 @@
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from pycparser import c_generator
+
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'secularize'))
+
+from char import InputStream
+from main import from_dict
+from parser import Parser
+from tokens import TokenStream
+
+
+class AstConversionTests(unittest.TestCase):
+    def translate_source(self, source):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'test.hcpp'
+            path.write_text(source)
+            parser = Parser(TokenStream(InputStream(str(path))))
+            return c_generator.CGenerator().visit(from_dict(parser.out))
+
+    def test_function_call_and_variable_declaration(self):
+        source = 'I64 x = 2;\nprint("Hello, World!");\n'
+        output = self.translate_source(source)
+        self.assertIn('long x = 2;', output)
+        self.assertIn('printf("Hello, World!");', output)
+
+    def test_function_definition_and_parameter(self):
+        source = 'U0 test(I16 a) { print("hello"); }\n'
+        output = self.translate_source(source)
+        self.assertIn('void test(short a)', output)
+        self.assertIn('printf("hello");', output)
+
+    def test_translate_compiles_generated_program(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'test.hcpp'
+            path.write_text('print("Hello, World!");\n')
+            subprocess.run(
+                [sys.executable, str(ROOT / 'secularize' / 'main.py'), 'translate', str(path)],
+                cwd=ROOT, check=True, capture_output=True, text=True,
+            )
+            result = subprocess.run(
+                [str(path.with_suffix(''))], check=True, capture_output=True, text=True,
+            )
+            self.assertEqual(result.stdout, 'Hello, World!')
+
+    def test_translate_reports_compiler_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'test.hcpp'
+            path.write_text('missing_function();\n')
+            result = subprocess.run(
+                [sys.executable, str(ROOT / 'secularize' / 'main.py'), 'translate', str(path)],
+                cwd=ROOT, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(path.with_suffix('.c').is_file())
+
+
+if __name__ == '__main__':
+    unittest.main()

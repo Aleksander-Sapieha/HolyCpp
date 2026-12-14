@@ -1,5 +1,5 @@
 from json import load, dumps
-from .utils import populate_ast
+from utils import populate_ast
 
 
 class TokenStream(object):
@@ -8,10 +8,63 @@ class TokenStream(object):
         self.current = None
         self.keywords = 'if then else true false'.split()
         self.datatypes = ['U0', 'U8', 'U16', 'U32', 'U64',
-                          'I8', 'I16', 'I32', 'I64', 'F64']
+                          'I8', 'I16', 'I32', 'I64', 'F64', 'B0']
         self.tokens = list()
         self.direct_trans = {
-            'Print': 'printf',
+            'print': 'printf',
+            'scanin': 'scanf',
+            'put': 'puts',
+            'compares': 'strcmp',
+            'lengths': 'strlen',
+            'copys': 'strcpy',
+            'concats': 'strcat',
+            'allocate': 'malloc',
+            'callocate': 'calloc',
+            'absolute': 'abs',
+            'to_integer': 'atoi',
+            'to_float': 'atof',
+            'to_long': 'atol',
+            'to_long_long': 'atoll',
+            'seed_random': 'srand',
+            'random': 'rand',
+            'deallocate': 'free',
+            'reallocate': 'realloc',
+            'exit': 'exit',
+            'quick_sort': 'qsort',
+            'copy_memory': 'memcpy',
+            'set_memory': 'memset',
+            'compare_memory': 'memcmp',
+            'move_memory': 'memmove',
+            'find_memory': 'memchr',
+            'string_error': 'strerror',
+            'string_n_compare': 'strncmp',
+            'string_n_copy': 'strncpy',
+            'string_n_concat': 'strncat',
+            'assert': 'assert',
+            'ascii_time': 'asctime',
+            'current_time': 'time',
+            'current_clock': 'clock',
+            'current_time': 'ctime',
+            'format_time': 'strftime',
+            'local_time': 'localtime',
+            'gmt_time': 'gmtime',
+            'difference_time': 'difftime',
+            'delfile': 'remove',
+            'SF_string_format': 'snprintf',
+            'string_format': 'sprintf',
+            'format_scan': 'sscanf',
+            'file_put_char': 'fputc',
+            'file_put_string': 'fputs',
+            'file_end_of': 'feof',
+            'file_open': 'fopen',
+            'file_close': 'fclose',
+            'file_read': 'fread',
+            'file_write': 'fwrite',
+            'file_seek': 'fseek',
+            'file_tell': 'ftell',
+            'file_rewind': 'rewind',
+            'rename_file': 'rename',
+            'file_format': 'fprintf',
             'U0': 'void',
             'U8': 'unsigned char',
             'U16': 'unsigned short',
@@ -21,7 +74,8 @@ class TokenStream(object):
             'I16': 'short',
             'I32': 'int',
             'I64': 'long',
-            'F64': 'double'
+            'F64': 'double',
+            'B0': 'bool'
         }
 
     def croak(self, message):
@@ -56,7 +110,7 @@ class TokenStream(object):
         return ch in ',;(){}[]'
 
     def is_whitespace(self, ch):
-        return ch in ' _\t_\n'.split('_')
+        return ch is not None and ch.isspace()
 
     def is_being_declared(self):
         return self.tokens and self.tokens[-1].get('type') != 'datatype'
@@ -119,7 +173,13 @@ class TokenStream(object):
 
     def read_ident(self):
         coord = f'{self.input.filename}:{self.input.line}'
-        id_ = self.read_while(self.is_id)
+        id_ = self.read_while(lambda ch: ch.isalnum() or ch == '_')
+
+        next_pos = self.input.pos
+        while next_pos < len(self.input.input) and self.input.input[next_pos].isspace():
+            next_pos += 1
+        next_sig = self.input.input[next_pos] if next_pos < len(self.input.input) else None
+
         type_ = str()
         # print(f'id: {id_}')
         if self.is_keyword(id_):
@@ -131,19 +191,13 @@ class TokenStream(object):
                 .replace(' ', str())
             if maybe_pointer:
                 id_ += maybe_pointer
-        elif self.is_being_declared() and self.is_not_builtin(id_):
-            # print(f"creating var out of {id_}")
-            return populate_ast(self, 'id', **{
-                'name': id_,
-                'coord': coord
-            })
         else:
             # function definition
             if self.tokens and self.tokens[-1].get('type') == 'datatype' and\
-               self.peek()['value'] == '(':
+               next_sig == '(':
                 return self.read_function(id_, list())
             # function call
-            if self.peek()['value'] == '(':
+            if next_sig == '(':
                 return populate_ast(self, 'funccall', **{
                     'coord': coord,
                     'name.name': self.direct_trans.get(id_, id_),
@@ -151,7 +205,12 @@ class TokenStream(object):
                     'args.coord': coord,
                     'args.exprs.coord': coord
                 })
-            # function/variable declaration
+            # variable/identifier declaration
+            if self.is_being_declared() and self.is_not_builtin(id_):
+                return populate_ast(self, 'id', **{
+                    'name': id_,
+                    'coord': coord
+                })
             return populate_ast(self, 'decl', **{
                 'name': id_,
                 'coord': coord,
@@ -206,11 +265,13 @@ class TokenStream(object):
         self.input.next()
 
     def read_next(self):
-        self.read_while(self.is_whitespace)
+        while not self.input.eof() and self.is_whitespace(self.input.peek()):
+            self.input.next()
         if self.input.eof():
             return None
+
         ch = self.input.peek()
-        if ch == "//":
+        if ch == "/" and self.input.input[self.input.pos:self.input.pos + 2] == "//":
             self.skip_comment()
             return self.read_next()
         if ch == '"':

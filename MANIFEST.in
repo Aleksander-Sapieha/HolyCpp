@@ -1,6 +1,0 @@
-recursive-include bin *
-recursive-include config *
-recursive-include secularize *
-
-include LICENSE.txt
-include README.md

@@ -7,3 +7,5 @@ run.sh
 build
 secularize.egg-info
 dist
+HolyCpp.spec
+test
