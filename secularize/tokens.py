@@ -8,7 +8,10 @@ class TokenStream(object):
         self.current = None
         self.keywords = 'if then else true false while break continue'.split()
         self.datatypes = ['U0', 'U8', 'U16', 'U32', 'U64',
-                          'I8', 'I16', 'I32', 'I64', 'F64', 'B0']
+                          'I8', 'I16', 'I32', 'I64', 'F64', 'B0',
+                          'U8_p', 'U8_pp', 'U16_p', 'U16_pp', 'U32_p', 'U32_pp', 'U64_p', 'U64_pp',
+                          'I8_p', 'I8_pp', 'I16_p', 'I16_pp', 'I32_p', 'I32_pp', 'I64_p', 'I64_pp',
+                          'F64_p', 'F64_pp', 'F64_ppp', 'F64_pppp', 'B0_p', 'B0_pp', 'B0_ppp', 'B0_pppp']
         self.tokens = list()
         self.direct_trans = {
             'print': 'printf',
@@ -67,15 +70,56 @@ class TokenStream(object):
             'file_format': 'fprintf',
             'U0': 'void',
             'U8': 'unsigned char',
+            'U8_p': 'unsigned char*',
+            'U8_pp': 'unsigned char**',
+            'U8_ppp': 'unsigned char***',
+            'U8_pppp': 'unsigned char****',
             'U16': 'unsigned short',
+            'U16_p': 'unsigned short*',
+            'U16_pp': 'unsigned short**',
+            'U16_ppp': 'unsigned short***',
+            'U16_pppp': 'unsigned short****',
             'U32': 'unsigned int',
+            'U32_p': 'unsigned int*',
+            'U32_pp': 'unsigned int**',
+            'U32_ppp': 'unsigned int***',
+            'U32_pppp': 'unsigned int****',
             'U64': 'unsigned long',
+            'U64_p': 'unsigned long*',
+            'U64_pp': 'unsigned long**',
+            'U64_ppp': 'unsigned long***',
+            'U64_pppp': 'unsigned long****',
             'I8': 'char',
+            'I8_p': 'char*',
+            'I8_pp': 'char**',
+            'I8_ppp': 'char***',
+            'I16_pppp': 'short****',
             'I16': 'short',
+            'I16_p': 'short*',
+            'I16_pp': 'short**',
+            'I16_ppp': 'short***',
+            'I16_pppp': 'short****',
             'I32': 'int',
+            'I32_p': 'int*',
+            'I32_pp': 'int**',
+            'I32_ppp': 'int***',
+            'I32_pppp': 'int****',
             'I64': 'long',
+            'I64_p': 'long*',
+            'I64_pp': 'long**',
+            'I64_ppp': 'long***',
+            'I64_pppp': 'long****',
             'F64': 'double',
-            'B0': 'bool'
+            'F64_p': 'double*',
+            'F64_pp': 'double**',
+            'F64_ppp': 'double***',
+            'F64_pppp': 'double****',
+            'B0': 'bool',
+            'B0_p': 'bool*',
+            'B0_pp': 'bool**',
+            'B0_ppp': 'bool***',
+            'B0_pppp': 'bool****'
+            
         }
 
     def croak(self, message):
