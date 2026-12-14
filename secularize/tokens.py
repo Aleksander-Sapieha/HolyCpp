@@ -10,8 +10,13 @@ class TokenStream(object):
         self.datatypes = ['U0', 'U8', 'U16', 'U32', 'U64',
                           'I8', 'I16', 'I32', 'I64', 'F64', 'B0',
                           'U8_p', 'U8_pp', 'U16_p', 'U16_pp', 'U32_p', 'U32_pp', 'U64_p', 'U64_pp',
-                          'I8_p', 'I8_pp', 'I16_p', 'I16_pp', 'I32_p', 'I32_pp', 'I64_p', 'I64_pp',
-                          'F64_p', 'F64_pp', 'F64_ppp', 'F64_pppp', 'B0_p', 'B0_pp', 'B0_ppp', 'B0_pppp']
+                          'I8_p', 'I8_pp', 'I16_p', 'I16_pp', 'I32_p', 'I32_pp', 'I64_p', 'I64_pp', 'I8_ppp', 
+                          'I8_pppp', 'I16_ppp', 'I16_pppp', 'I32_ppp', 'I32_pppp', 'I64_ppp', 'I64_pppp',
+                          'F64_p', 'F64_pp', 'F64_ppp', 'F64_pppp', 'B0_p', 'B0_pp', 'B0_ppp', 'B0_pppp',
+                          'U8_ppp', 'U8_pppp',
+                          'U16_ppp', 'U16_pppp',
+                          'U32_ppp', 'U32_pppp',
+                          'U64_ppp', 'U64_pppp',]
         self.tokens = list()
         self.direct_trans = {
             'print': 'printf',
@@ -93,7 +98,7 @@ class TokenStream(object):
             'I8_p': 'char*',
             'I8_pp': 'char**',
             'I8_ppp': 'char***',
-            'I16_pppp': 'short****',
+            'I8_pppp': 'char****',
             'I16': 'short',
             'I16_p': 'short*',
             'I16_pp': 'short**',
