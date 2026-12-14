@@ -1,8 +1,16 @@
 from json import load
+from pathlib import Path
+import sys
+
+
+if getattr(sys, 'frozen', False):
+    CONFIG_DIR = Path(sys._MEIPASS) / 'config'
+else:
+    CONFIG_DIR = Path(__file__).resolve().parent.parent / 'config'
 
 
 def populate_ast(phase, ast_type, **kwargs):
-    with open(f'config/{ast_type}_ast.json') as ast_file:
+    with (CONFIG_DIR / f'{ast_type}_ast.json').open() as ast_file:
         ast_json = load(ast_file)
     for keypath, value in kwargs.items():
         keys = keypath.split('.')

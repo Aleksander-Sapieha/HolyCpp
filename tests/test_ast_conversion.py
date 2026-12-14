@@ -36,13 +36,13 @@ class AstConversionTests(unittest.TestCase):
         self.assertIn('void test(short a)', output)
         self.assertIn('printf("hello");', output)
 
-    def test_translate_compiles_generated_program(self):
+    def test_translate_compiles_from_another_working_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'test.hcpp'
             path.write_text('print("Hello, World!");\n')
             subprocess.run(
                 [sys.executable, str(ROOT / 'secularize' / 'main.py'), 'translate', str(path)],
-                cwd=ROOT, check=True, capture_output=True, text=True,
+                cwd=directory, check=True, capture_output=True, text=True,
             )
             result = subprocess.run(
                 [str(path.with_suffix(''))], check=True, capture_output=True, text=True,

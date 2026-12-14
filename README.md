@@ -22,6 +22,9 @@ make build
 make install
 ```
 
+The built `hcpp` executable includes its JSON configuration and can be run
+from any working directory. Translation requires `gcc` to be installed.
+
 ## Usage
 
 After installation, you can use HolyC++ to tokenize and process HolyC++ code. Here is an example of how to use it:
