@@ -179,7 +179,7 @@ def dump_ast(filename):
 
 
 def main():
-    args = docopt(__doc__, version='1.0.0')
+    args = docopt(__doc__, version='1.1.0')
     if args['dump-ast']:
         dump_ast(args['<file.c>'])
     elif args['translate']:
