@@ -73,6 +73,8 @@ class TokenStream(object):
             'file_rewind': 'rewind',
             'rename_file': 'rename',
             'file_format': 'fprintf',
+            'file_scan': 'fscanf',
+            'file_error': 'ferror',
             'U0': 'void',
             'U8': 'unsigned char',
             'U8_p': 'unsigned char*',
