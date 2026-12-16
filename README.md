@@ -35,6 +35,16 @@ holycpp translate input.hcpp
 
 Replace `input.hcpp` with your source HolyC++ file.
 
+Source files can import other `.hcpp` files with a top-level directive:
+
+```c
+import "lib/helpers.hcpp";
+```
+
+Import paths are resolved relative to the file containing the directive. Each
+file is processed once per translation, so repeated and cyclic imports do not
+duplicate source content.
+
 For more advanced usage and options, refer to the documentation or run:
 
 ```bash

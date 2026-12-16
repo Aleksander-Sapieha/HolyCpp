@@ -36,6 +36,42 @@ class AstConversionTests(unittest.TestCase):
         self.assertIn('void test(short a)', output)
         self.assertIn('printf("hello");', output)
 
+    def test_imports_are_relative_nested_and_processed_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'lib').mkdir()
+            main_file = root / 'main.hcpp'
+            main_file.write_text(
+                'import "lib/first.hcpp";\n'
+                'import "lib/first.hcpp";\n'
+                'first();\n'
+            )
+            (root / 'lib' / 'first.hcpp').write_text(
+                'import "../second.hcpp";\n'
+                'import "../main.hcpp";\n'
+                'U0 first() { print("first"); }\n'
+            )
+            (root / 'second.hcpp').write_text(
+                'U0 second() { print("second"); }\n'
+            )
+
+            parser = Parser(TokenStream(InputStream(str(main_file))))
+            output = c_generator.CGenerator().visit(from_dict(parser.out))
+
+            self.assertEqual(output.count('void first()'), 1)
+            self.assertEqual(output.count('void second()'), 1)
+            self.assertIn('first();', output)
+            self.assertIn('printf("second");', output)
+
+            subprocess.run(
+                [sys.executable, str(ROOT / 'secularize' / 'main.py'), 'translate', str(main_file)],
+                cwd=root, check=True, capture_output=True, text=True,
+            )
+            result = subprocess.run(
+                [str(main_file.with_suffix(''))], check=True, capture_output=True, text=True,
+            )
+            self.assertEqual(result.stdout, 'first')
+
     def test_translate_compiles_from_another_working_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'test.hcpp'

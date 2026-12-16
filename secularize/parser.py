@@ -1,5 +1,8 @@
 from json import dumps
+from pathlib import Path
 
+from char import InputStream
+from tokens import TokenStream
 
 FALSE = {
     'type': 'bool',
@@ -8,8 +11,10 @@ FALSE = {
 
 
 class Parser(object):
-    def __init__(self, input_):
+    def __init__(self, input_, imported_files=None):
         self.input = input_
+        self.imported_files = imported_files if imported_files is not None else set()
+        self.imported_files.add(Path(self.input.input.filename).resolve())
         self.precedence = {
             '=': 1,
             '||': 2,
@@ -297,16 +302,42 @@ class Parser(object):
         return self.maybe_call(anon)
 
     def build_ast(self, prog):
+        self.main_function = self.input.read_function('main', prog)
         return {
             '_nodetype': 'FileAST',
             'coord': None,
-            'ext': [self.input.read_function('main', prog)]
+            'ext': [self.main_function]
         }
 
+    def parse_import(self, functions):
+        self.skip_kw('import')
+        path_token = self.input.next()
+        if not path_token or path_token.get('_nodetype') != 'Constant' or \
+           path_token.get('type') != 'string':
+            self.input.croak('Expecting quoted file path after import')
+        if not self.is_punc(';'):
+            self.input.croak('Expecting ";" after import path')
+        self.skip_punc(';')
+
+        import_path = Path(path_token['value'][1:-1])
+        import_path = (Path(self.input.input.filename).resolve().parent / import_path).resolve()
+        if import_path in self.imported_files:
+            return
+
+        self.imported_files.add(import_path)
+        imported = Parser(TokenStream(InputStream(str(import_path))), self.imported_files)
+        functions.extend(
+            node for node in imported.out['ext']
+            if node is not imported.main_function
+        )
+        self.toplevel_prog.extend(imported.main_function['body']['block_items'] or [])
+
     def parse_toplevel(self):
-        # prog = list()
         functions = list()
         while not self.input.eof():
+            if self.is_kw('import'):
+                self.parse_import(functions)
+                continue
             expr = self.parse_expression()
             # print(f'toplevel expr: {expr}')
             if expr['_nodetype'] == 'FuncDef':
